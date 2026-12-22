@@ -5,7 +5,7 @@
 ## 🌐 Scrape web content with ease — powered by SharpAPI.
 
 [![npm version](https://img.shields.io/npm/v/@sharpapi/sharpapi-node-web-scraping.svg)](https://www.npmjs.com/package/@sharpapi/sharpapi-node-web-scraping)
-[![License](https://img.shields.io/npm/l/@sharpapi/sharpapi-node-web-scraping.svg)](https://github.com/sharpapi/sharpapi-node-client/blob/master/LICENSE.md)
+[![License](https://img.shields.io/npm/l/@sharpapi/sharpapi-node-web-scraping.svg)](LICENSE)
 
 **SharpAPI Web Scraping** fetches and extracts content from web pages, providing structured data including page metadata, content, links, and more in a machine-readable JSON format. Perfect for data collection, content aggregation, SEO analysis, and research.
 
@@ -22,8 +22,9 @@
 7. [Response Format](#response-format)
 8. [AI Integration](#ai-integration)
 9. [API Endpoint](#api-endpoint)
-10. [Related Packages](#related-packages)
-11. [License](#license)
+10. [Error Handling](#error-handling)
+11. [Related Packages](#related-packages)
+12. [License](#license)
 
 ---
 
@@ -38,9 +39,9 @@
 
 ### Step 1. Install the package via npm:
 
-\`\`\`bash
+```bash
 npm install @sharpapi/sharpapi-node-web-scraping
-\`\`\`
+```
 
 ### Step 2. Get your API key
 
@@ -50,7 +51,7 @@ Visit [SharpAPI.com](https://sharpapi.com/) to get your API key.
 
 ## Usage
 
-\`\`\`javascript
+```javascript
 const { SharpApiWebScrapingService } = require('@sharpapi/sharpapi-node-web-scraping');
 
 const apiKey = process.env.SHARP_API_KEY; // Store your API key in environment variables
@@ -59,20 +60,20 @@ const service = new SharpApiWebScrapingService(apiKey);
 async function scrapeWebsite() {
   try {
     // Scrape a webpage
-    const data = await service.scrapeUrl('https://sharpapi.com');
+    const data = (await service.scrapeUrl('https://sharpapi.com')).data.scraped_data;
 
     console.log('Title:', data.title);
-    console.log('Description:', data.meta_description);
-    console.log('Keywords:', data.meta_keywords);
-    console.log('Content length:', data.content.length);
-    console.log('Links found:', data.links.length);
+    console.log('Description:', data.meta_tags.description);
+    console.log('Keywords:', data.meta_tags.keywords);
+    console.log('Content length:', data.content_text.length);
+    console.log('Links found:', data.links.internal.length + data.links.external.length);
   } catch (error) {
     console.error('Error:', error.message);
   }
 }
 
 scrapeWebsite();
-\`\`\`
+```
 
 ---
 
@@ -87,26 +88,26 @@ This endpoint is **synchronous** and returns data immediately (no polling requir
 Scrape a webpage and extract its content in structured format.
 
 **Parameters:**
-- `url` (string, required): The URL to scrape (e.g., 'https://example.com' or 'example.com')
+- `url` (string, required): Public URL to scrape, including the scheme (e.g., 'https://example.com')
 
-**Returns:** Promise<object> - Structured page data with metadata, content, and links
+**Returns:** Promise<object> - axios response; `response.data` holds `url`, `timestamp` and `scraped_data` (the page data)
 
 **Extracts:**
 - **Page metadata**: Title, description, keywords, author
 - **Open Graph tags**: OG:title, OG:description, OG:image, OG:type
 - **Twitter Card tags**: Twitter:card, Twitter:title, Twitter:description
-- **Content structure**: Headings (H1-H6), paragraphs, main content
-- **Links**: Internal and external links with anchors
+- **Content**: Headings, paragraphs and lists (`content_structured`, `content_lists`), HTML and Markdown, plus all visible text (`content_text`, `content_markdown_full`)
+- **Links**: Internal and external link URLs
 - **Meta information**: Language, charset, viewport, canonical URL
 - **Timestamps**: Extraction date and time
 
 **Example:**
-\`\`\`javascript
-const data = await service.scrapeUrl('https://example.com');
+```javascript
+const data = (await service.scrapeUrl('https://example.com')).data.scraped_data;
 console.log('Page Title:', data.title);
-console.log('Main Content:', data.content);
+console.log('Main Content:', data.content_text);
 console.log('All Links:', data.links);
-\`\`\`
+```
 
 ---
 
@@ -114,107 +115,105 @@ console.log('All Links:', data.links);
 
 ### Basic Web Scraping
 
-\`\`\`javascript
+```javascript
 const { SharpApiWebScrapingService } = require('@sharpapi/sharpapi-node-web-scraping');
 
 const service = new SharpApiWebScrapingService(process.env.SHARP_API_KEY);
 
 async function scrapeExample() {
-  const result = await service.scrapeUrl('https://sharpapi.com');
+  const result = (await service.scrapeUrl('https://sharpapi.com')).data.scraped_data;
 
   console.log('=== Page Information ===');
   console.log('Title:', result.title);
-  console.log('Description:', result.meta_description);
-  console.log('Language:', result.language);
-  console.log('Canonical URL:', result.canonical_url);
+  console.log('Description:', result.meta_tags.description);
+  console.log('Language:', result.detected_language);
+  console.log('Canonical URL:', result.headers.canonical);
 
-  console.log('\\n=== Content ===');
-  console.log('Characters:', result.content.length);
-  console.log('Preview:', result.content.substring(0, 200) + '...');
+  console.log('\n=== Content ===');
+  console.log('Characters:', result.content_text.length);
+  console.log('Preview:', result.content_text.substring(0, 200) + '...');
 
-  console.log('\\n=== Links Found ===');
-  console.log('Total links:', result.links.length);
-  result.links.slice(0, 5).forEach(link => {
-    console.log(\`- \${link.text || 'No text'}: \${link.url}\`);
+  console.log('\n=== Links Found ===');
+  console.log('Internal links:', result.links.internal.length);
+  result.links.internal.slice(0, 5).forEach(url => {
+    console.log(`- ${url}`);
   });
 }
 
 scrapeExample();
-\`\`\`
+```
 
 ### Extract Social Media Metadata
 
-\`\`\`javascript
+```javascript
 const service = new SharpApiWebScrapingService(process.env.SHARP_API_KEY);
 
 async function getSocialMetadata(url) {
-  const data = await service.scrapeUrl(url);
+  const data = (await service.scrapeUrl(url)).data.scraped_data;
 
   console.log('=== Open Graph Tags ===');
-  console.log('OG:Title:', data.og_title);
-  console.log('OG:Description:', data.og_description);
-  console.log('OG:Image:', data.og_image);
-  console.log('OG:Type:', data.og_type);
+  console.log('OG:Title:', data.open_graph['og:title']);
+  console.log('OG:Description:', data.open_graph['og:description']);
+  console.log('OG:Image:', data.open_graph['og:image']);
+  console.log('OG:Type:', data.open_graph['og:type']);
 
-  console.log('\\n=== Twitter Card ===');
-  console.log('Card Type:', data.twitter_card);
-  console.log('Title:', data.twitter_title);
-  console.log('Description:', data.twitter_description);
-  console.log('Image:', data.twitter_image);
+  console.log('\n=== Twitter Card ===');
+  console.log('Card Type:', data.twitter_card['twitter:card']);
+  console.log('Title:', data.twitter_card['twitter:title']);
+  console.log('Description:', data.twitter_card['twitter:description']);
+  console.log('Image:', data.twitter_card['twitter:image']);
 }
 
 getSocialMetadata('https://example.com/article');
-\`\`\`
+```
 
 ### SEO Analysis
 
-\`\`\`javascript
+```javascript
 const service = new SharpApiWebScrapingService(process.env.SHARP_API_KEY);
 
 async function analyzeSEO(url) {
-  const data = await service.scrapeUrl(url);
+  const data = (await service.scrapeUrl(url)).data.scraped_data;
 
   console.log('=== SEO Analysis ===');
-  console.log('Title:', data.title, \`(\${data.title.length} chars)\`);
-  console.log('Meta Description:', data.meta_description);
-  console.log('Keywords:', data.meta_keywords);
-  console.log('Canonical URL:', data.canonical_url);
-  console.log('Language:', data.language);
+  console.log('Title:', data.title, `(${data.title.length} chars)`);
+  console.log('Meta Description:', data.meta_tags.description);
+  console.log('Keywords:', data.meta_tags.keywords);
+  console.log('Canonical URL:', data.headers.canonical);
+  console.log('Language:', data.detected_language);
 
-  console.log('\\n=== Headings Structure ===');
-  if (data.headings) {
-    data.headings.forEach(heading => {
-      console.log(\`\${heading.level}: \${heading.text}\`);
+  console.log('\n=== Headings Structure ===');
+  data.content_structured
+    .filter(item => /^h[1-6]$/.test(item.tag))
+    .forEach(heading => {
+      console.log(`${heading.tag}: ${heading.content}`);
     });
-  }
 
-  console.log('\\n=== Link Analysis ===');
-  const internalLinks = data.links.filter(l => l.type === 'internal');
-  const externalLinks = data.links.filter(l => l.type === 'external');
-  console.log(\`Internal links: \${internalLinks.length}\`);
-  console.log(\`External links: \${externalLinks.length}\`);
+  console.log('\n=== Link Analysis ===');
+  const internalLinks = data.links.internal;
+  const externalLinks = data.links.external;
+  console.log(`Internal links: ${internalLinks.length}`);
+  console.log(`External links: ${externalLinks.length}`);
 }
 
 analyzeSEO('https://your-website.com');
-\`\`\`
+```
 
 ### Content Extraction for AI Processing
 
-\`\`\`javascript
+```javascript
 const service = new SharpApiWebScrapingService(process.env.SHARP_API_KEY);
 
 async function extractForAI(url) {
-  const data = await service.scrapeUrl(url);
+  const data = (await service.scrapeUrl(url)).data.scraped_data;
 
   // Extract clean content for AI processing
   const cleanContent = {
     title: data.title,
-    description: data.meta_description,
-    mainContent: data.content,
-    language: data.language,
-    author: data.author,
-    publishedDate: data.published_date,
-    modifiedDate: data.modified_date
+    description: data.meta_tags.description,
+    mainContent: data.content_text,
+    language: data.detected_language,
+    author: data.meta_tags.author
   };
 
   console.log('Extracted content ready for AI processing:');
@@ -228,36 +227,36 @@ async function extractForAI(url) {
 }
 
 extractForAI('https://blog.example.com/article');
-\`\`\`
+```
 
 ### Competitor Analysis
 
-\`\`\`javascript
+```javascript
 const service = new SharpApiWebScrapingService(process.env.SHARP_API_KEY);
 
 async function analyzeCompetitor(url) {
-  const data = await service.scrapeUrl(url);
+  const data = (await service.scrapeUrl(url)).data.scraped_data;
 
   console.log('=== Competitor Analysis ===');
   console.log('Domain:', new URL(url).hostname);
   console.log('Title Strategy:', data.title);
-  console.log('Description:', data.meta_description);
-  console.log('Keywords Focus:', data.meta_keywords);
+  console.log('Description:', data.meta_tags.description);
+  console.log('Keywords Focus:', data.meta_tags.keywords);
 
-  console.log('\\n=== Content Strategy ===');
-  console.log('Content Length:', data.content.length, 'characters');
-  console.log('Word Count (approx):', Math.round(data.content.split(' ').length));
+  console.log('\n=== Content Strategy ===');
+  console.log('Content Length:', data.content_text.length, 'characters');
+  console.log('Word Count (approx):', data.content_text.split(/\s+/).length);
 
-  console.log('\\n=== Link Building ===');
-  const externalLinks = data.links.filter(l => l.type === 'external');
+  console.log('\n=== Link Building ===');
+  const externalLinks = data.links.external;
   console.log('External Links:', externalLinks.length);
   externalLinks.slice(0, 10).forEach(link => {
-    console.log(\`  - \${link.url}\`);
+    console.log(`  - ${link}`);
   });
 }
 
 analyzeCompetitor('https://competitor-website.com');
-\`\`\`
+```
 
 ---
 
@@ -280,63 +279,45 @@ analyzeCompetitor('https://competitor-website.com');
 
 The API returns a comprehensive JSON object with the following structure:
 
-\`\`\`json
+```json
 {
-  "url": "https://sharpapi.com/",
-  "title": "SharpAPI - AI-Powered Workflow Automation API",
-  "meta_description": "Automate workflows with AI-powered API...",
-  "meta_keywords": "AI API, automation, workflow",
-  "author": "SharpAPI Team",
-  "language": "en",
-  "charset": "UTF-8",
-  "canonical_url": "https://sharpapi.com/",
-  "viewport": "width=device-width, initial-scale=1",
-
-  "og_title": "SharpAPI - AI-Powered API",
-  "og_description": "Automate your workflows...",
-  "og_image": "https://sharpapi.com/og-image.jpg",
-  "og_type": "website",
-  "og_url": "https://sharpapi.com/",
-
-  "twitter_card": "summary_large_image",
-  "twitter_title": "SharpAPI",
-  "twitter_description": "AI-Powered API",
-  "twitter_image": "https://sharpapi.com/twitter-card.jpg",
-
-  "content": "Full page content as text...",
-  "text_content": "Clean text without HTML...",
-
-  "headings": [
-    { "level": "h1", "text": "Main Heading" },
-    { "level": "h2", "text": "Subheading" }
-  ],
-
-  "links": [
-    {
-      "url": "https://sharpapi.com/about",
-      "text": "About Us",
-      "type": "internal",
-      "rel": null
+  "url": "https://example.com/pricing",
+  "timestamp": "2026-06-15T12:00:00.000000Z",
+  "scraped_data": {
+    "title": "Pricing | Example",
+    "detected_language": "en",
+    "headers": {
+      "charset": "utf-8",
+      "contentType": null,
+      "viewport": ["width=device-width", "initial-scale=1"],
+      "canonical": "https://example.com/pricing",
+      "csrfToken": null
     },
-    {
-      "url": "https://example.com",
-      "text": "External Link",
-      "type": "external",
-      "rel": "nofollow"
-    }
-  ],
-
-  "images": [
-    {
-      "src": "https://sharpapi.com/image.jpg",
-      "alt": "Image description"
-    }
-  ],
-
-  "extracted_at": "2026-01-10T15:30:00Z",
-  "processing_time_ms": 1250
+    "meta_tags": {
+      "author": null,
+      "image": null,
+      "keywords": ["pricing", "plans"],
+      "description": "Plans for every team"
+    },
+    "open_graph": { "og:title": "Pricing" },
+    "twitter_card": { "twitter:card": "summary" },
+    "content_structured": [
+      { "tag": "h1", "content": "Simple pricing" },
+      { "tag": "p", "content": "Choose a plan that fits your team." }
+    ],
+    "content_lists": [{ "type": "ul", "items": ["Unlimited projects"] }],
+    "content_html": "<h1>Simple pricing</h1>...",
+    "content_markdown": "# Simple pricing...",
+    "content_keywords_index": ["simple pricing", "plan", "team"],
+    "links": {
+      "internal": ["https://example.com/docs"],
+      "external": ["https://github.com/example"]
+    },
+    "content_text": "Simple pricing\nChoose a plan that fits your team.\n...",
+    "content_markdown_full": "# Simple pricing\n\n..."
+  }
 }
-\`\`\`
+```
 
 ---
 
@@ -359,27 +340,27 @@ The extracted data can be seamlessly integrated with **SharpAPI's AI-powered end
 
 ### Example Integration
 
-\`\`\`javascript
+```javascript
 const { SharpApiWebScrapingService } = require('@sharpapi/sharpapi-node-web-scraping');
-const { SharpApiSummarizeService } = require('@sharpapi/sharpapi-node-summarize-text');
+const { SharpApiSummarizeTextService } = require('@sharpapi/sharpapi-node-summarize-text');
 
 const scrapingService = new SharpApiWebScrapingService(process.env.SHARP_API_KEY);
-const summarizeService = new SharpApiSummarizeService(process.env.SHARP_API_KEY);
+const summarizeService = new SharpApiSummarizeTextService(process.env.SHARP_API_KEY);
 
 async function scrapeAndSummarize(url) {
   // 1. Scrape the webpage
-  const scraped = await scrapingService.scrapeUrl(url);
+  const scraped = (await scrapingService.scrapeUrl(url)).data.scraped_data;
 
   // 2. Summarize the content
-  const statusUrl = await summarizeService.summarize(scraped.content);
+  const statusUrl = await summarizeService.summarizeText(scraped.content_text);
   const summary = await summarizeService.fetchResults(statusUrl);
 
-  console.log('Original length:', scraped.content.length);
+  console.log('Original length:', scraped.content_text.length);
   console.log('Summary:', summary.getResultJson());
 }
 
 scrapeAndSummarize('https://blog.example.com/long-article');
-\`\`\`
+```
 
 ---
 
@@ -387,11 +368,17 @@ scrapeAndSummarize('https://blog.example.com/long-article');
 
 **GET** `/utilities/scrape_url?url={url}`
 
-This endpoint is **synchronous** and returns 200 OK immediately.
+This endpoint is **synchronous** and returns 200 OK immediately. Pages are fetched without running JavaScript.
 
 For detailed API specifications, refer to:
 - [Postman Documentation](https://documenter.getpostman.com/view/31106842/2s9Ye8faUp)
 - [Product Page](https://sharpapi.com/en/catalog/utility/web-scraping-api)
+
+---
+
+## Error Handling
+
+API errors throw `SharpApiError` (from `@sharpapi/sharpapi-node-core`) with `statusCode` and `message`; a 402 (quota too low) also has `estimatedWords` and `remainingWords`. Results are in `response.data`.
 
 ---
 
@@ -406,14 +393,14 @@ For detailed API specifications, refer to:
 
 ## License
 
-This project is licensed under the MIT License. See the [LICENSE.md](LICENSE.md) file for details.
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
 
 ---
 
 ## Support
 
 - **Documentation**: [SharpAPI.com Documentation](https://sharpapi.com/documentation)
-- **Issues**: [GitHub Issues](https://github.com/sharpapi/sharpapi-node-client/issues)
+- **Issues**: [GitHub Issues](https://github.com/sharpapi/sharpapi-node-web-scraping/issues)
 - **Email**: contact@sharpapi.com
 
 ---

@@ -1,4 +1,5 @@
 const { SharpApiCoreService } = require('@sharpapi/sharpapi-node-core');
+const { name, version } = require('../package.json');
 
 /**
  * Service for accessing Web Scraping API using SharpAPI.com
@@ -13,7 +14,7 @@ class SharpApiWebScrapingService extends SharpApiCoreService {
    * @param {string} [apiBaseUrl='https://sharpapi.com/api/v1'] - API base URL
    */
   constructor(apiKey, apiBaseUrl = 'https://sharpapi.com/api/v1') {
-    super(apiKey, apiBaseUrl, '@sharpapi/sharpapi-node-web-scraping/1.0.2');
+    super(apiKey, apiBaseUrl, `${name}/${version}`);
   }
 
   /**
